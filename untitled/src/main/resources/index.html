@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#05070d">
+  <title>Mi negocio · PAGO FÁCIL</title>
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="branding.css">
+  <link rel="stylesheet" href="chat.css">
+  <link rel="stylesheet" href="accessibility.css">
+  <link rel="stylesheet" href="functions.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#home" aria-label="PAGO FÁCIL, ir al inicio"><img class="brand-symbol" src="logo.svg" alt=""> PAGO<span>FÁCIL</span></a>
+    <div class="business"><span class="avatar" id="sidebar-avatar">PF</span><div><strong id="sidebar-business">PAGO FÁCIL</strong><small>Mi negocio</small></div><span class="verified">✓</span></div>
+    <p class="nav-label">TU ESPACIO</p>
+    <nav id="navigation" aria-label="Navegación principal"></nav>
+    <div class="sidebar-bottom"><div class="upgrade"><span class="eyebrow">DA EL SIGUIENTE PASO</span><h3>Más fácil. Más posibilidades.</h3><p>Descubre lo que Premium puede hacer por tu negocio.</p><button data-view="premium" class="subtle">Conocer Premium <span>↗</span></button></div><button data-view="login" class="profile"><span class="avatar small" id="topbar-avatar">PF</span><span><strong id="profile-name">Iniciar sesión</strong><small id="profile-email">Accede a tu cuenta</small></span><span>↗</span></button></div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar"><span class="breadcrumb">Mi negocio <span>/</span> <strong id="breadcrumb">Inicio</strong></span><div class="topbar-right"><span class="online" id="connection-status" role="status" aria-live="polite"><i></i><span>Conectando…</span></span><span class="avatar small" id="topbar-avatar-header">PF</span></div></header>
+    <main id="content"></main>
+    <footer><span>Hecho para que tu negocio siga creciendo.</span><span>PAGO FÁCIL · México</span></footer>
+  </div>
+  <div id="toast" role="status"></div>
+</body>
+</html>

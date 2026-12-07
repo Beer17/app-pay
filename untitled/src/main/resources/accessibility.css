@@ -1,0 +1,54 @@
+:focus-visible {
+  outline: 3px solid var(--neon);
+  outline-offset: 3px;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+#connection-status.offline {
+  color: var(--danger);
+}
+
+#connection-status.offline i {
+  background: var(--danger);
+  box-shadow: 0 0 12px var(--danger);
+}
+
+.network-status {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--danger);
+  padding: 12px;
+}
+
+.state-symbol.success {
+  animation: success-pop 420ms ease-out both;
+}
+
+@keyframes success-pop {
+  0% { opacity: 0; transform: scale(.75); }
+  70% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@media (max-width: 600px) {
+  button,
+  select {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}

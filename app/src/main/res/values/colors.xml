@@ -1,0 +1,26 @@
+<resources>
+    <!-- Paleta principal -->
+    <color name="bg_0">#05070D</color>
+    <color name="bg_1">#0A0E1A</color>
+    <color name="bg_2">#0E1424</color>
+    <color name="panel">#08FFFFFF</color>
+    <color name="panel_strong">#EB0E1424</color>
+    <color name="neon">#00E5FF</color>
+    <color name="neon_soft">#7DD3FC</color>
+    <color name="blue">#3B82F6</color>
+    <color name="text">#E6EDF7</color>
+    <color name="muted">#93A1B8</color>
+    <color name="line">#2400E5FF</color>
+    <color name="line_strong">#7300E5FF</color>
+    <color name="danger">#FF7A8A</color>
+    <color name="ok">#00FFC2</color>
+    <color name="verde">#128A3E</color>
+    <color name="amarillo">#FFF3B0</color>
+
+    <!-- Auxiliares -->
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="button_text_dark">#04121F</color>
+    <color name="paid_green_start">#F2128A3E</color>
+    <color name="paid_green_end">#FA0A5A28</color>
+</resources>

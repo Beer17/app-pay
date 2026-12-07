@@ -1,0 +1,147 @@
+<resources>
+    <string name="app_name">Appapy</string>
+
+    <!-- Login -->
+    <string name="login_title">Inicia sesión</string>
+    <string name="login_subtitle">Accede para cobrar con CoDi</string>
+    <string name="hint_email">Correo electrónico</string>
+    <string name="hint_password">Contraseña</string>
+    <string name="action_login">Entrar</string>
+    <string name="action_go_register">¿No tienes cuenta? Regístrate</string>
+
+    <!-- Registro -->
+    <string name="register_title">Crea tu cuenta</string>
+    <string name="register_subtitle">Registra tu negocio para empezar a cobrar</string>
+    <string name="hint_business_name">Nombre del negocio</string>
+    <string name="hint_owner_name">Nombre del titular</string>
+    <string name="hint_confirm_password">Confirmar contraseña</string>
+    <string name="action_register">Crear cuenta</string>
+    <string name="action_go_login">¿Ya tienes cuenta? Inicia sesión</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_greeting">Hola, Negocio</string>
+    <string name="dashboard_subtitle">Resumen del día</string>
+    <string name="dashboard_today_sales">Ventas de hoy</string>
+    <string name="dashboard_today_sales_value">$0.00</string>
+    <string name="dashboard_today_charges">Cobros</string>
+    <string name="dashboard_today_charges_value">0</string>
+    <string name="dashboard_quick_actions">Accesos rápidos</string>
+    <string name="dashboard_action_charge">Cobrar</string>
+    <string name="dashboard_action_history">Corte / Historial</string>
+    <string name="dashboard_action_settings">Ajustes</string>
+    <string name="dashboard_chatbot">Chatbot demo</string>
+    <string name="dashboard_chatbot_hint">¿En qué puedo ayudarte hoy?</string>
+    <string name="dashboard_reconnecting">Reconectando…</string>
+    <string name="dashboard_sound_off">Activar sonido</string>
+    <string name="dashboard_loading">Cargando resumen…</string>
+    <string name="dashboard_summary_error">No se pudo actualizar. Toca para reintentar.</string>
+    <string name="dashboard_retry_summary">Reintentar carga del resumen de hoy</string>
+
+    <!-- Navegación -->
+    <string name="nav_home">Inicio</string>
+    <string name="nav_charge">Cobrar</string>
+    <string name="nav_history">Corte</string>
+    <string name="nav_settings">Ajustes</string>
+
+    <!-- Cobrar / Teclado -->
+    <string name="charge_title">Cobrar</string>
+    <string name="charge_amount_hint">$0.00</string>
+    <string name="charge_concept_hint">Concepto (opcional)</string>
+    <string name="charge_action">Cobrar</string>
+    <string name="charge_free_amount">Monto libre</string>
+    <string name="key_1">1</string>
+    <string name="key_2">2</string>
+    <string name="key_3">3</string>
+    <string name="key_4">4</string>
+    <string name="key_5">5</string>
+    <string name="key_6">6</string>
+    <string name="key_7">7</string>
+    <string name="key_8">8</string>
+    <string name="key_9">9</string>
+    <string name="key_dot">.</string>
+    <string name="key_dot_description">Separador decimal</string>
+    <string name="key_back_description">Borrar último dígito</string>
+    <string name="key_0">0</string>
+    <string name="key_back">⌫</string>
+
+    <!-- Generando QR -->
+    <string name="generating_title">Generando QR</string>
+    <string name="generating_subtitle">Estamos creando tu cobro…</string>
+    <string name="generating_progress">Generando el código QR de pago</string>
+
+    <!-- QR activo -->
+    <string name="qr_title">QR activo</string>
+    <string name="qr_amount_label">Monto</string>
+    <string name="qr_amount_value">$150.00</string>
+    <string name="qr_concept_label">Concepto</string>
+    <string name="qr_concept_value">Venta mostrador</string>
+    <string name="qr_countdown">Expira en 04:59</string>
+    <string name="qr_codi_hint">Escanea con tu app bancaria CoDi</string>
+    <string name="qr_cancel">Cancelar</string>
+    <string name="qr_placeholder">El proveedor no devolvió la imagen del QR. Verifica la conexión antes de compartir el cobro.</string>
+    <string name="qr_image_description">Código QR de cobro generado por el servidor</string>
+    <string name="qr_network_error">No podemos confirmar el estado. Mantén esta pantalla abierta; seguiremos consultando.</string>
+    <string name="qr_retry_status">Reintentar verificación</string>
+    <string name="qr_checking">Verificando…</string>
+    <string name="qr_expired_verifying">QR vencido; verificando el estado del pago…</string>
+    <string name="qr_simulate_paid">Simular pago recibido</string>
+    <string name="qr_simulate_expired">Simular QR vencido</string>
+    <string name="qr_simulate_error">Simular error</string>
+
+    <!-- Pago recibido -->
+    <string name="paid_title">Pago recibido</string>
+    <string name="paid_subtitle">El cobro se confirmó correctamente</string>
+    <string name="paid_amount_label">Monto recibido</string>
+    <string name="paid_amount_value">$150.00</string>
+    <string name="paid_detail">Detalle: monto recibido completo</string>
+    <string name="paid_total">Total: $150.00 · Pago 1/1</string>
+    <string name="paid_show_qr">Mostrar QR otra vez</string>
+    <string name="paid_back_home">Volver al inicio</string>
+    <string name="paid_accessibility_announcement">Pago recibido y confirmado. Monto: %1$s.</string>
+
+    <!-- QR vencido -->
+    <string name="expired_title">QR vencido</string>
+    <string name="expired_subtitle">El QR venció; eso no confirma si el cliente pagó. Verifica el historial antes de crear otro cobro.</string>
+    <string name="expired_wait">Verificar pago</string>
+    <string name="expired_new_qr">Generar nuevo QR</string>
+
+    <!-- Error -->
+    <string name="error_title">Ocurrió un error</string>
+    <string name="error_subtitle">No pudimos completar el flujo de cobro. Intenta nuevamente.</string>
+    <string name="error_retry">Reintentar</string>
+    <string name="error_back_home">Volver al inicio</string>
+    <string name="error_review_history">Verificar en historial</string>
+    <string name="error_back_charge">Volver al cobro</string>
+    <string name="error_uncertain_message">No podemos confirmar si el servidor alcanzó a crear el cobro. Revisa primero el historial para evitar duplicados. Detalle: %1$s</string>
+
+    <!-- Historial / Corte -->
+    <string name="history_title">Historial / Corte</string>
+    <string name="history_day_summary">Resumen del día</string>
+    <string name="history_total">Total cobrado</string>
+    <string name="history_total_value">$0.00</string>
+    <string name="history_count">Cobros realizados</string>
+    <string name="history_count_value">0</string>
+    <string name="history_recent">Historial de cobros</string>
+    <string name="history_empty">Aún no hay cobros registrados.</string>
+    <string name="history_loading">Cargando historial</string>
+    <string name="history_offline">Sin conexión con el servidor. Tus cobros no se han confirmado aquí; vuelve a intentar.</string>
+    <string name="history_error">No se pudo cargar el historial. Vuelve a intentar.</string>
+    <string name="history_retry">Reintentar carga</string>
+    <string name="history_close_day">Cerrar día</string>
+    <string name="history_prev_notices">Avisos anteriores</string>
+
+    <!-- Ajustes -->
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_business">Perfil del negocio</string>
+    <string name="settings_business_name">Negocio demo</string>
+    <string name="settings_business_email">correo@negocio.com</string>
+    <string name="settings_preferences">Preferencias</string>
+    <string name="settings_sound">Sonido</string>
+    <string name="settings_vibration">Vibración</string>
+    <string name="settings_screen">Mantener pantalla encendida</string>
+    <string name="settings_session">Sesión activa</string>
+    <string name="settings_logout">Cerrar sesión</string>
+
+    <!-- Común -->
+    <string name="back">Volver</string>
+</resources>

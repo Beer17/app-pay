@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_screen"
+    android:orientation="vertical">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/charge_title"
+                android:textColor="@color/text"
+                android:textSize="28sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/bg_panel"
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <TextView
+                    android:id="@+id/textAmount"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="@string/charge_amount_hint"
+                    android:textColor="@color/neon"
+                    android:textSize="40sp"
+                    android:textStyle="bold"
+                    android:accessibilityLiveRegion="polite" />
+
+                <EditText
+                    android:id="@+id/inputConcept"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:backgroundTint="@color/line_strong"
+                    android:hint="@string/charge_concept_hint"
+                    android:inputType="textCapSentences"
+                    android:textColor="@color/text"
+                    android:textColorHint="@color/muted" />
+            </LinearLayout>
+
+            <GridLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:columnCount="3"
+                android:rowCount="4">
+
+                <com.google.android.material.button.MaterialButton android:id="@+id/key1" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:layout_margin="4dp" android:text="@string/key_1" android:textColor="@color/text" app:strokeColor="@color/line" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/key2" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:layout_margin="4dp" android:text="@string/key_2" android:textColor="@color/text" app:strokeColor="@color/line" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/key3" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:layout_margin="4dp" android:text="@string/key_3" android:textColor="@color/text" app:strokeColor="@color/line" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/key4" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:layout_margin="4dp" android:text="@string/key_4" android:textColor="@color/text" app:strokeColor="@color/line" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/key5" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:layout_margin="4dp" android:text="@string/key_5" android:textColor="@color/text" app:strokeColor="@color/line" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/key6" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:layout_margin="4dp" android:text="@string/key_6" android:textColor="@color/text" app:strokeColor="@color/line" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/key7" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:layout_margin="4dp" android:text="@string/key_7" android:textColor="@color/text" app:strokeColor="@color/line" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/key8" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:layout_margin="4dp" android:text="@string/key_8" android:textColor="@color/text" app:strokeColor="@color/line" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/key9" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:layout_margin="4dp" android:text="@string/key_9" android:textColor="@color/text" app:strokeColor="@color/line" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/keyDot" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:layout_margin="4dp" android:contentDescription="@string/key_dot_description" android:text="@string/key_dot" android:textColor="@color/text" app:strokeColor="@color/line" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/key0" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:layout_margin="4dp" android:text="@string/key_0" android:textColor="@color/text" app:strokeColor="@color/line" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/keyBack" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:layout_margin="4dp" android:contentDescription="@string/key_back_description" android:text="@string/key_back" android:textColor="@color/danger" app:strokeColor="@color/line" />
+            </GridLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/buttonCharge"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:backgroundTint="@color/neon"
+                android:text="@string/charge_action"
+                android:textColor="@color/button_text_dark"
+                app:cornerRadius="18dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/buttonFreeAmount"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="@string/charge_free_amount"
+                android:textColor="@color/neon_soft"
+                app:cornerRadius="18dp"
+                app:strokeColor="@color/line_strong" />
+        </LinearLayout>
+    </ScrollView>
+
+    <include layout="@layout/partial_bottom_nav" />
+</LinearLayout>
