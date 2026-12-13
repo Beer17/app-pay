@@ -87,12 +87,30 @@ El usuario demo recibe el menú de muestra con movimientos, perfiles, cupones, P
 
 ### Conectar el backend con Supabase
 
-1. En Supabase, abre **Connect** y copia el host, puerto, base de datos y usuario de la modalidad de conexión adecuada para tu servidor (directa o pooler). No compartas la contraseña en el chat ni la guardes en el repositorio.
-2. Configura los secretos del servicio backend: `PAGO_FACIL_DATABASE_URL` con formato `jdbc:postgresql://<host>:<puerto>/<base>?sslmode=require`, `PAGO_FACIL_DATABASE_USER` y `PAGO_FACIL_DATABASE_PASSWORD`. La contraseña va en su propia variable, nunca dentro del URL. El servidor agrega `sslmode=require` si se omite y rechaza modos que permitan conexiones sin cifrar.
-3. Configura `PAGO_FACIL_ENV=production` en el despliegue. Si falta la configuración PostgreSQL, el backend se detiene en vez de iniciar por error una H2 local.
+Este proyecto ya incluye un archivo de plantilla listo para Supabase en `untitled/backend.env.example`.
+
+1. Copia el archivo de plantilla al servidor:
+   ```bash
+   sudo cp untitled/backend.env.example /etc/pago-facil/backend.env
+   sudo chmod 600 /etc/pago-facil/backend.env
+   sudoedit /etc/pago-facil/backend.env
+   ```
+
+2. **Verifica el host de la base de datos** en Supabase → Settings → Database → Connection string.  
+   El valor por defecto en `backend.env.example` usa:
+   ```
+   jdbc:postgresql://db.ehbsckgykgqogvmvuawy.supabase.co:5432/postgres?sslmode=require
+   ```
+   Si tu host es diferente, edita `PAGO_FACIL_DATABASE_URL` en `/etc/pago-facil/backend.env`.
+
+3. Configura `PAGO_FACIL_ENV=production` en el despliegue.  
+   Si falta la configuración PostgreSQL, el backend se detiene en vez de iniciar por error una H2 local.
+
 4. Reinicia el servicio y revisa sus logs de arranque; `Database.fromEnvironment()` abre la conexión y prepara el esquema antes de iniciar la API.
 
 La conexión es JDBC directa desde el backend: no se usa una clave `anon`/`service_role`, ni se incluye ninguna credencial en Android. El esquema se crea/actualiza al iniciar, pero los datos que ya existan en una H2 local **no se copian automáticamente** a Supabase; respalda y migra esos datos por separado antes de cambiar producción. `sslmode=require` cifra el tráfico, pero no valida por sí solo la identidad del servidor; para una verificación estricta configura `sslmode=verify-full` con el certificado raíz indicado por Supabase.
+
+> **⚠️ Seguridad:** Nunca subas `/etc/pago-facil/backend.env` ni ningún archivo con contraseñas reales al repositorio. El archivo `backend.env.example` en el repo solo contiene la estructura; los secretos reales van en el servidor.
 
 ### Correr los tests del backend
 
@@ -123,7 +141,18 @@ La app apunta al backend mediante `PAGO_FACIL_API_BASE_URL`.
 .\gradlew.bat :app:assembleRelease -PPAGO_FACIL_API_BASE_URL=https://api.tu-dominio.example
 ```
 
-APK generado en `app/build/outputs/apk/debug/app-debug.apk`.
+APK generado en `app/build/outputs/apk/debug/app-debug.apk` (debug) o `app/build/outputs/apk/release/app-release.apk` (release, firmado).
+
+### APK de release firmado
+
+El APK de release ya está firmado con el keystore incluido en el repositorio:
+
+- **Keystore:** `app/pago-facil-release.jks`
+- **Alias:** `pago-facil`
+- **Validez:** 10,000 días
+
+La configuración de firma está en `app/build.gradle.kts` bajo `signingConfigs.release`.  
+Para cambiar las contraseñas del keystore, edita `app/build.gradle.kts` y regenera el keystore con `keytool`.
 
 Instalar en dispositivo:
 ```powershell

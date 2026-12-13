@@ -28,9 +28,19 @@ android {
         buildConfig = true
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file("pago-facil-release.jks")
+            storePassword = "pago-facil-storepass"
+            keyAlias = "pago-facil"
+            keyPassword = "pago-facil-storepass"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
