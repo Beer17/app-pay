@@ -105,6 +105,18 @@ public class Main {
         if (path.endsWith(".html")) {
             return "text/html; charset=utf-8";
         }
+        if (path.endsWith(".webmanifest")) {
+            return "application/manifest+json; charset=utf-8";
+        }
+        if (path.endsWith(".svg")) {
+            return "image/svg+xml; charset=utf-8";
+        }
+        if (path.endsWith(".ttf")) {
+            return "font/ttf";
+        }
+        if (path.endsWith(".txt")) {
+            return "text/plain; charset=utf-8";
+        }
         if (path.endsWith(".apk")) {
             return "application/vnd.android.package-archive";
         }

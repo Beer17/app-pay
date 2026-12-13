@@ -13,11 +13,13 @@ const paths = {
   lock:'M6 10h12v11H6z M8 10V7a4 4 0 0 1 8 0v3',
   money:'M3 5h18v14H3z M7 9h.01M17 15h.01 M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   check:'m5 12 4 4L19 6',
-  info:'M12 11v6 M12 7h.01 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0'
+  info:'M12 11v6 M12 7h.01 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
+  more:'M5 12h.01M12 12h.01M19 12h.01'
 };
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name] || paths.charge}"/></svg>`;
 const menus = [['home','Inicio'],['charge','Cobrar'],['history','Historial'],['cut','Corte del día'],['accounts','Perfiles de cobro'],['coupon','Cupones'],['premium','Plan Premium'],['chat','Asistente']];
-document.querySelector('#navigation').innerHTML = menus.map(([id,label])=>`<button class="nav-item" data-view="${id}">${icon(id)}${label}${id==='chat'?'<span class="nav-pill">PREMIUM</span>':''}</button>`).join('');
+const demoMenus = [['demo','Inicio demo'],['demo-history','Historial'],['demo-accounts','Cuentas'],['demo-coupons','Cupones'],['demo-premium','Premium'],['demo-chat','Asistente']];
+const demoViews = new Set(demoMenus.map(([id])=>id));
 const records = [];
 let amount = '0', selectedRecord = null, activeCharge = null, currentUser = null;
 let accessToken = sessionStorage.getItem('pagoFacilAccessToken'), chargeError = '';
@@ -32,12 +34,30 @@ let assistantMessages = [];
 let apiPollTimer = null, isPollingCharge = false, pollingErrorShown = false;
 let historyLoading = false, historyError = '', soundEnabled = true, vibrationEnabled = true;
 let lastChargeRequest = null, chargeDeliveryUncertain = false;
+const demoRecords = [
+  {name:'Venta de mostrador',amount:420,status:'PAID',time:'Hoy · 11:24'},
+  {name:'Pedido para recoger',amount:285,status:'PENDING',time:'Hoy · 10:52'},
+  {name:'Servicio de ejemplo',amount:950,status:'PAID',time:'Ayer · 18:16'}
+];
+let demoHistoryStatus='ALL', demoHistorySearch='', demoSelectedAccount='Principal';
+let demoCouponShown=false, demoPremiumRequested=false, demoChatMessages=[];
 try {
   soundEnabled = localStorage.getItem('pagoFacilSoundEnabled') !== 'false';
   vibrationEnabled = localStorage.getItem('pagoFacilVibrationEnabled') !== 'false';
 } catch {}
 const money = n => n.toLocaleString('es-MX',{style:'currency',currency:'MXN'});
 function localDateValue(){const now=new Date();return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`}
+function renderNavigation(){
+  const isDemoAdmin=Boolean(currentUser?.isDemoAdmin);
+  const visibleMenus=isDemoAdmin?demoMenus:menus;
+  const menuIcon=id=>icon(id==='demo'?'home':id.replace('demo-',''));
+  document.querySelector('#navigation').innerHTML=visibleMenus.map(([id,label])=>`<button class="nav-item" data-view="${id}">${menuIcon(id)}<span class="nav-label-text">${label}</span>${id==='chat'?'<span class="nav-pill">PREMIUM</span>':''}</button>`).join('');
+  document.querySelector('#mobile-navigation').innerHTML=[...visibleMenus.slice(0,3).map(([id,label])=>`<button class="mobile-nav-item" data-view="${id}">${menuIcon(id)}<span>${label}</span></button>`),`<button class="mobile-nav-item" id="open-more-menu" aria-haspopup="dialog" aria-controls="more-menu">${icon('more')}<span>Más</span></button>`].join('');
+  const moreLinks=document.querySelector('#more-menu .more-sheet-links');
+  if(moreLinks)moreLinks.innerHTML=visibleMenus.slice(3).map(([id,label])=>`<button class="more-link" data-view="${id}">${menuIcon(id)}<span>${label}</span></button>`).join('')
+    +(currentUser?'<button class="more-link" id="mobile-logout">Cerrar sesión</button>':'');
+  document.body.classList.toggle('is-demo-admin',isDemoAdmin);
+}
 function getApiBaseUrl(){
   let nativeUrl='';
   try{nativeUrl=window.PagoFacilNative?.getApiBaseUrl?.()||''}catch{}
@@ -70,7 +90,13 @@ async function apiRequest(path,{method='GET',body,auth=true}={}){
   try{response=await fetch(`${apiBaseUrl}${path}`,{method,headers,body:body===undefined?undefined:JSON.stringify(body),credentials:'omit'})}
   catch{updateConnectionStatus(false,'Servidor no disponible');throw new ConnectionError('No fue posible conectar con el servidor. Verifica tu conexión y la URL de la API.')}
   updateConnectionStatus(true,'Servidor disponible');
-  if(response.status===401&&auth)clearSession();
+  if(response.status===401&&auth){
+    clearSession();
+    if(currentView!=='login'&&currentView!=='register'){
+      render('login');
+      toast('Tu sesión venció. Inicia sesión de nuevo.');
+    }
+  }
   if(response.status===204)return null;
   let result={};
   try{result=await response.json()}catch{}
@@ -81,8 +107,9 @@ async function apiRequest(path,{method='GET',body,auth=true}={}){
   }
   return result;
 }
-function clearSession(){accessToken=null;currentUser=null;sessionStorage.removeItem('pagoFacilAccessToken');updateProfile()}
+function clearSession(){accessToken=null;currentUser=null;records.splice(0);accountsData=[];campaignsData=[];assistantMessages=[];premiumData=null;activeCharge=null;selectedRecord=null;demoHistoryStatus='ALL';demoHistorySearch='';demoSelectedAccount='Principal';demoCouponShown=false;demoPremiumRequested=false;demoChatMessages=[];stopChargePolling();sessionStorage.removeItem('pagoFacilAccessToken');updateProfile()}
 function updateProfile(){
+  renderNavigation();
   let logoutButton=document.querySelector('#logout');
   const avatarInitials = currentUser ? (currentUser.businessName||'').slice(0,2).toUpperCase()||'PF' : 'PF';
   const businessText = currentUser ? currentUser.businessName : 'PAGO FÁCIL';
@@ -115,6 +142,8 @@ function updateProfile(){
   }else{
     logoutButton?.remove();
   }
+  updateConnectionStatus(currentUser?.isDemoAdmin||navigator.onLine,
+    currentUser?.isDemoAdmin?'Datos ficticios':navigator.onLine?'En línea':'Sin conexión');
 }
 function formatDate(value){return new Date(value).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'})}
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]))}
@@ -197,13 +226,20 @@ function chargeCountdown(expiresAt){
   if(remaining===0)return 'QR vencido · verificando el pago';
   return `Esperando pago · ${String(Math.floor(remaining/60)).padStart(2,'0')}:${String(remaining%60).padStart(2,'0')}`;
 }
-function startChargePolling(){stopChargePolling();refreshActiveCharge();apiPollTimer=setInterval(refreshActiveCharge,4000)}
+function startChargePolling(){stopChargePolling();refreshActiveCharge();apiPollTimer=setInterval(refreshActiveCharge,2000)}
+let pagoAudioContext=null;
+// Safari/iOS deja el AudioContext suspendido si no hubo un gesto del usuario:
+// se crea y desbloquea con el primer toque (teclas del teclado de cobro) y se
+// reutiliza en cada aviso, en lugar de crear uno frío al llegar el pago (#79).
+document.addEventListener('pointerdown',()=>{try{const T=window.AudioContext||window.webkitAudioContext;if(T){if(!pagoAudioContext)pagoAudioContext=new T();if(pagoAudioContext.state==='suspended')pagoAudioContext.resume().catch(()=>{})}}catch{}},{passive:true});
 function playPaymentFeedback(){
   if(soundEnabled){
     try{
       const AudioContextType=window.AudioContext||window.webkitAudioContext;
       if(AudioContextType){
-        const context=new AudioContextType();
+        if(!pagoAudioContext)pagoAudioContext=new AudioContextType();
+        const context=pagoAudioContext;
+        if(context.state==='suspended')context.resume().catch(()=>{});
         const oscillator=context.createOscillator();
         const volume=context.createGain();
         oscillator.type='sine';
@@ -214,7 +250,7 @@ function playPaymentFeedback(){
         volume.gain.exponentialRampToValueAtTime(0.0001,context.currentTime+0.36);
         oscillator.connect(volume);
         volume.connect(context.destination);
-        oscillator.onended=()=>context.close();
+        oscillator.onended=()=>{};
         oscillator.start();
         oscillator.stop(context.currentTime+0.38);
       }
@@ -256,17 +292,19 @@ function paymentState(view){
   const amountValue=Number(charge?.totalReceived||charge?.amount||amount||0);
   const couponUrl=charge?.couponIssue&&apiBaseUrl?`${apiBaseUrl}${charge.couponIssue.publicPath}`:'';
   const couponNotice=view==='paid'&&charge?.couponIssue?`<section class="card"><h2>Cupón emitido por tu campaña</h2><p>${escapeHtml(charge.couponIssue.title)} · ${escapeHtml(charge.couponIssue.discountPercent)}% · ${escapeHtml(charge.couponIssue.status)}</p><button class="secondary" id="share-coupon-link" data-share-url="${escapeHtml(couponUrl)}" ${couponUrl?'':'disabled'}>Compartir cupón con tu cliente</button></section>`:'';
+  const payment=charge?.payments?.length?charge.payments[charge.payments.length-1]:null;
+  const receipt=view==='paid'&&charge?`<section class="receipt" aria-label="Comprobante del pago confirmado"><h3>Comprobante de pago</h3><dl><div><dt>Estado</dt><dd><span class="status paid">Confirmado</span></dd></div><div><dt>Referencia</dt><dd>${escapeHtml(charge.reference||'—')}</dd></div><div><dt>Fecha de pago</dt><dd>${payment?.paidAt?escapeHtml(formatDate(payment.paidAt)):'Confirmado por el servidor'}</dd></div><div><dt>Método</dt><dd>QR · CoDi</dd></div></dl></section>`:'';
   const requestDetails=view==='error'&&lastChargeRequest?`<div class="amount">${money(lastChargeRequest.amount)}</div><small>${escapeHtml(lastChargeRequest.concept||'Cobro')}</small>`:'';
   const errorDescription=view==='error'&&chargeDeliveryUncertain?'No sabemos si el servidor alcanzó a crear el cobro. Revisa el historial antes de intentar otro para evitar duplicados.':escapeHtml(desc);
   const qrDetails=view==='qr'?`${qrImage?`<div class="qr"><img src="${qrImage}" alt="QR de pago CoDi generado por Pey"></div>`:'<p>El proveedor no devolvió la imagen QR. Verifica la conexión o vuelve a intentar antes de compartir el cobro.</p>'}<span class="status pending" id="charge-status">${chargeCountdown(charge?.expiresAt)}</span><p id="charge-connectivity" class="network-status" role="status" aria-live="polite" hidden></p><p class="demo-note">El estado se actualiza automáticamente.</p>`:'';
   const expiredNote=view==='expired'?'<p class="demo-note">El vencimiento no confirma ni revierte un pago; verifica el historial si tienes dudas.</p><p id="charge-connectivity" class="network-status" role="status" aria-live="polite" hidden></p>':'';
   const errorActions=chargeDeliveryUncertain?`${button('Revisar historial','history')}${button('Volver al cobro','charge','secondary')}`:`<button class="primary" id="retry-charge">Reintentar este cobro</button>${button('Volver al cobro','charge','secondary')}`;
   const actions=view==='generating'?'':view==='qr'?`${button('Actualizar estado','refresh-charge','secondary')}${button('Crear otro cobro','charge','danger')}`:view==='expired'?`${button('Verificar pago','refresh-charge','secondary')}${button('Crear otro cobro','charge')}`:view==='paid'?`${button('Crear nuevo cobro','charge')}${button('Ver historial','history','secondary')}<button class="secondary" id="toggle-payment-sound" aria-pressed="${soundEnabled}">${soundEnabled?'Desactivar sonido':'Activar sonido'}</button><button class="secondary" id="toggle-payment-vibration" aria-pressed="${vibrationEnabled}">${vibrationEnabled?'Desactivar vibración':'Activar vibración'}</button>`:errorActions;
-  return head('PAGO SEGURO','Tu cobro, bajo control.','Estado confirmado por la API de PAGO FÁCIL.')+`<section class="card state-card"><div class="state-symbol ${view==='paid'?'success':view==='error'?'error':''}">${symbol}</div><h2>${title}</h2><p>${errorDescription}</p>${charge?`<div class="amount">${money(amountValue)}</div><small>${escapeHtml(charge.concept||'Cobro')} · Referencia ${escapeHtml(charge.reference||'—')}</small>`:requestDetails}${couponNotice}${qrDetails}${expiredNote}<div class="state-actions">${view==='generating'?'<span class="spinner" role="status" aria-label="Preparando el cobro"></span>':actions}</div></section>`
+  return head('PAGO SEGURO','Tu cobro, bajo control.','Estado confirmado por la API de PAGO FÁCIL.')+`<section class="card state-card"><div class="state-symbol ${view==='paid'?'success':view==='error'?'error':''}">${symbol}</div><h2>${title}</h2><p>${errorDescription}</p>${charge?`<div class="amount">${money(amountValue)}</div><small>${escapeHtml(charge.concept||'Cobro')} · Referencia ${escapeHtml(charge.reference||'—')}</small>${receipt}`:requestDetails}${couponNotice}${qrDetails}${expiredNote}<div class="state-actions">${view==='generating'?'<span class="spinner" role="status" aria-label="Preparando el cobro"></span>':actions}</div></section>`
 }
 function history(){
   if(!accessToken)return head('CUENTA REQUERIDA','Inicia sesión para ver tus cobros.','Tu historial es privado y está asociado a tu cuenta.')+button('Iniciar sesión','login');
-  const loadMessage=historyLoading?'Cargando historial…':historyError?`No se pudo actualizar: ${escapeHtml(historyError)}${records.length?' Se mantienen los resultados previos.':''}`:'';
+  const loadMessage=historyLoading?'Cargando historial…':historyError?`No se pudo actualizar: ${escapeHtml(historyError)}${records.length?' Se mantienen en solo lectura; pueden estar desactualizados.':''}`:'';
   const first=historyTotal?historyOffset+1:0;
   const last=Math.min(historyOffset+historyPageSize,historyTotal);
   const historyContent=historyError&&!records.length?'':table();
@@ -280,7 +318,14 @@ function premium(){const active=premiumData?.plan==='PREMIUM'&&premiumData?.stat
 function coupons(){return head('PROMOCIONES','Cupones por pagar con QR','Crea las reglas de una campaña; un cupón individual se emite solo después de confirmar un cobro.')+`<section class="card"><h2>Nueva campaña</h2><form id="coupon-campaign-form" class="form-grid"><label>Nombre<input name="title" required maxlength="80" placeholder="Ej. Gracias por volver"></label><label>Descripción<input name="description" required maxlength="200" placeholder="10% de descuento en tu próxima compra"></label><label>Descuento (%)<input name="discountPercent" type="number" min="0.01" max="100" step="0.01" required></label><label>Vigencia (días)<input name="validDays" type="number" min="1" max="365" step="1" value="30" required></label><label class="full-width">Términos para el cliente<textarea name="terms" required maxlength="500" rows="3" placeholder="Indica restricciones, fechas, productos excluidos y condiciones de uso."></textarea></label><button class="primary">Crear campaña</button></form><p class="demo-note">Define términos completos y revisa requisitos legales/de consumo aplicables antes de publicar la promoción.</p></section><section class="card"><h2>Tus campañas</h2>${campaignsData.map(campaign=>`<article class="campaign-row"><div><strong>${escapeHtml(campaign.title)} · ${escapeHtml(campaign.discountPercent)}%</strong><p>${escapeHtml(campaign.description)} · ${campaign.validDays} días</p><small>${campaign.active?'Activa para nuevos cobros':'Inactiva; no genera nuevos cupones'}</small></div>${campaign.active?`<button class="secondary" data-deactivate-campaign="${escapeHtml(campaign.id)}">Desactivar</button>`:'<span class="status">Inactiva</span>'}</article>`).join('')||'<p class="empty">Todavía no hay campañas.</p>'}</section><section class="card"><h2>Canjear un cupón</h2><p>El canje se registra en tu cuenta y solo el negocio propietario puede confirmarlo.</p><form id="coupon-redeem-form" class="form-grid"><label>Código del cupón<input name="token" required minlength="20" maxlength="64" autocomplete="off"></label><button class="secondary">Validar y canjear</button></form></section>`}
 function publicCoupon(){if(publicCouponError)return head('CUPÓN','No pudimos mostrar este cupón.','El enlace puede ser incorrecto o el cupón no existir.')+`<section class="card"><p class="network-status">${escapeHtml(publicCouponError)}</p></section>`;if(!publicCouponData)return head('CUPÓN','Cargando promoción.','Consultando las condiciones vigentes.')+`<section class="card"><span class="spinner" role="status" aria-label="Cargando cupón"></span></section>`;const coupon=publicCouponData;const statusLabel=coupon.status==='AVAILABLE'?'Vigente':coupon.status==='REDEEMED'?'Canjeado':'Vencido';return head('PROMOCIÓN DEL NEGOCIO','Un beneficio para tu próxima compra.','Consulta el negocio emisor y las condiciones del cupón.')+`<section class="coupon"><span class="eyebrow cyan">${escapeHtml(coupon.businessName)}</span><div class="discount">${escapeHtml(coupon.discountPercent)}%</div><h2>${escapeHtml(coupon.title)}</h2><p>${escapeHtml(coupon.description)}</p><span class="status ${coupon.status==='AVAILABLE'?'paid':'expired'}">${statusLabel}</span><div class="coupon-code" aria-label="Código individual del cupón">${escapeHtml(coupon.token)}</div><p>Válido hasta ${escapeHtml(formatDate(coupon.expiresAt))}. Presenta este código en el negocio emisor.</p><p class="coupon-terms">${escapeHtml(coupon.terms)}</p><p class="demo-note">Cupón individual de un solo canje. No se solicitan datos personales en esta página; la aceptación final corresponde al negocio emisor.</p></section>`}
 function chat(){const active=premiumData?.plan==='PREMIUM'&&premiumData?.status==='ACTIVE';const conversation=assistantMessages.map(message=>`<div class="message ${message.role}"><strong>${message.role==='user'?'Tú':'Asistente'}</strong><p>${escapeHtml(message.text)}</p></div>`).join('');return head('ASISTENTE PREMIUM','Ayuda para tu operación','Respuestas informativas sobre el uso de PAGO FÁCIL. No es asesoría ni un modelo externo.')+`<section class="card chat-card">${premiumError?`<p class="network-status">${escapeHtml(premiumError)}</p>`:''}${active?`<div class="chat-messages" id="messages" aria-live="polite">${conversation||'<div class="message">Pregunta sobre cobros QR, historial, corte diario o cupones.</div>'}</div><form class="chat-form" id="chat-form"><label class="sr-only" for="chat-input">Tu pregunta</label><input id="chat-input" name="message" placeholder="Escribe una pregunta…" aria-label="Tu pregunta" maxlength="500" required><button class="primary" aria-label="Enviar pregunta">${icon('arrow')}</button></form><p class="demo-note">Respuestas predefinidas, sin proveedor de IA. El texto de los mensajes no se almacena; se registra solo el uso para limitarlo a 20 por hora.</p>`:`<h2>${premiumData?'Se requiere Premium activo':'Consultando tu plan…'}</h2><p>El asistente solo está disponible con una suscripción Premium activa. No se enviará tu pregunta mientras no tengas acceso.</p>${button('Ver Plan Premium','premium','secondary')}`}</section>`}
-const views={home,charge,history,cut:dailyClose,detail,accounts,login:()=>auth(),register:()=>auth(true),premium,coupon:coupons,'public-coupon':publicCoupon,chat};
+const demoBack=()=>button('Volver a demos','demo','secondary');
+function demoHome(){return `<section class="demo-hero"><span class="demo-badge">VISTA DEMO · SOLO DATOS FICTICIOS</span><p class="eyebrow">PAGO FÁCIL</p><h1>Explora las funciones.</h1><p>Estas pantallas son una muestra local: no consultan ni modifican cobros, cuentas o datos de clientes.</p></section><section class="demo-panel"><div class="demo-card-grid"><button class="demo-tile" data-view="demo-history">${icon('history')}<span><strong>Historial y corte</strong><small>Revisa movimientos de ejemplo.</small></span>${icon('arrow')}</button><button class="demo-tile" data-view="demo-accounts">${icon('accounts')}<span><strong>Varias cuentas</strong><small>Cambia entre perfiles ficticios.</small></span>${icon('arrow')}</button><button class="demo-tile" data-view="demo-coupons">${icon('coupon')}<span><strong>Cupones</strong><small>Previsualiza una promoción.</small></span>${icon('arrow')}</button><button class="demo-tile" data-view="demo-premium">${icon('premium')}<span><strong>Plan Premium</strong><small>Conoce una solicitud simulada.</small></span>${icon('arrow')}</button><button class="demo-tile" data-view="demo-chat">${icon('chat')}<span><strong>Asistente</strong><small>Prueba respuestas locales.</small></span>${icon('arrow')}</button></div><p class="demo-warning">Nada de lo que hagas aquí se guarda ni inicia un pago real.</p></section>`}
+function demoHistory(){const normalized=demoHistorySearch.trim().toLocaleLowerCase('es-MX');const rows=demoRecords.filter(record=>(demoHistoryStatus==='ALL'||record.status===demoHistoryStatus)&&(!normalized||record.name.toLocaleLowerCase('es-MX').includes(normalized)));return `<section class="demo-hero"><span class="demo-badge">VISTA DEMO</span><p class="eyebrow">MOVIMIENTOS FICTICIOS</p><h1>Historial y corte</h1><p>Ejemplos locales, sin conexión con el historial real.</p></section><section class="demo-panel"><div class="demo-filter-row" role="group" aria-label="Filtrar movimientos"><button class="demo-filter" data-demo-filter="ALL" aria-pressed="${demoHistoryStatus==='ALL'}">Todos</button><button class="demo-filter" data-demo-filter="PAID" aria-pressed="${demoHistoryStatus==='PAID'}">Pagados</button><button class="demo-filter" data-demo-filter="PENDING" aria-pressed="${demoHistoryStatus==='PENDING'}">Pendientes</button></div><form id="demo-history-form" class="demo-search"><label for="demo-history-search">Buscar movimiento</label><input id="demo-history-search" name="search" value="${escapeHtml(demoHistorySearch)}" maxlength="80" placeholder="Concepto de ejemplo"><button class="primary">Buscar</button></form><div class="demo-record-list" aria-live="polite">${rows.map(record=>`<article class="demo-record"><span class="demo-record-icon">${icon('money')}</span><span class="demo-record-info"><strong>${escapeHtml(record.name)}</strong><small>${escapeHtml(record.time)}</small></span><strong class="demo-record-amount">${money(record.amount)}</strong><span class="status ${record.status==='PAID'?'paid':'pending'}">${record.status==='PAID'?'Pagado':'Pendiente'}</span></article>`).join('')||'<p class="demo-empty" role="status">No hay movimientos ficticios que coincidan.</p>'}</div><p class="demo-warning">Datos ficticios; no son pagos reales ni una liquidación.</p>${demoBack()}</section>`}
+function demoAccounts(){const accounts=['Principal','Sucursal Centro'];return `<section class="demo-hero"><span class="demo-badge">VISTA DEMO</span><p class="eyebrow">ORGANIZACIÓN FICTICIA</p><h1>Varias cuentas</h1><p>Selecciona un perfil de ejemplo para ver cómo se organizaría la operación.</p></section><section class="demo-panel"><div class="demo-account-list">${accounts.map((name,index)=>`<button class="demo-account ${demoSelectedAccount===name?'selected':''}" data-demo-account="${name}" aria-pressed="${demoSelectedAccount===name}"><span class="demo-account-icon">${icon('accounts')}</span><span><strong>${name}</strong><small>${index===0?'Cuenta principal ficticia':'Sucursal de ejemplo'}</small></span><span class="demo-check" aria-hidden="true">${demoSelectedAccount===name?'✓':''}</span></button>`).join('')}</div><p class="demo-local-state" role="status">Perfil seleccionado: <strong>${escapeHtml(demoSelectedAccount)}</strong>. Los cobros reales no cambian.</p><p class="demo-warning">Esta selección solo existe en esta pantalla y no se guarda.</p>${demoBack()}</section>`}
+function demoCoupons(){return `<section class="demo-hero"><span class="demo-badge">VISTA DEMO</span><p class="eyebrow">PROMOCIÓN FICTICIA</p><h1>Cupones</h1><p>Previsualiza una oferta sin publicarla ni asociarla con una campaña real.</p></section><section class="demo-panel"><article class="demo-coupon-card"><span class="demo-coupon-label">EJEMPLO · CAFÉ LUNA</span><strong>15<small>%</small></strong><h2>Un detalle para tu próxima visita</h2><p>Descuento ficticio en una compra de ejemplo.</p><button class="primary" id="demo-coupon-show">${demoCouponShown?'Ocultar enlace de ejemplo':'Ver enlace de ejemplo'}</button>${demoCouponShown?'<p class="demo-local-state" role="status">https://pago-facil.demo/cupon/demo · No está publicado</p>':''}</article><p class="demo-warning">No se genera un código válido y no se publica ninguna promoción.</p>${demoBack()}</section>`}
+function demoPremium(){return `<section class="demo-hero"><span class="demo-badge">VISTA DEMO</span><p class="eyebrow">EXPERIENCIA FICTICIA</p><h1>Plan Premium</h1><p>Una muestra de cómo se presentaría información de un plan.</p></section><section class="demo-panel"><article class="demo-premium-card"><span class="demo-premium-mark">${icon('premium')}</span><h2>Más herramientas para tu negocio</h2><ul><li>Asistente informativo</li><li>Funciones organizadas en un solo lugar</li><li>Sin suscripción real en esta demostración</li></ul><button class="primary" id="demo-premium-cta">Solicitar información de ejemplo</button>${demoPremiumRequested?'<p class="demo-local-state" role="status">Solo es una confirmación visual: no se inició compra, cobro ni suscripción.</p>':''}</article><p class="demo-warning">No hay facturación ni contratación conectada.</p>${demoBack()}</section>`}
+function demoChat(){const conversation=demoChatMessages.map(message=>`<div class="demo-chat-message ${message.role}"><strong>${message.role==='user'?'Tú':'Asistente demo'}</strong><p>${escapeHtml(message.text)}</p></div>`).join('');return `<section class="demo-hero"><span class="demo-badge">VISTA DEMO</span><p class="eyebrow">RESPUESTAS LOCALES</p><h1>Asistente</h1><p>Prueba una conversación sin IA y sin enviar texto al servidor.</p></section><section class="demo-panel"><div class="demo-chat-log" role="log" aria-label="Conversación de demostración" aria-live="polite">${conversation||'<p class="demo-text-muted">Pregúntame cómo consultar un cobro de ejemplo.</p>'}</div><form id="demo-chat-form" class="demo-chat-form"><label for="demo-chat-text">Tu pregunta</label><div><input id="demo-chat-text" name="message" maxlength="500" placeholder="Escribe una pregunta…" required><button class="primary">Enviar</button></div><p id="demo-chat-validation" class="demo-validation" role="status" hidden>Escribe una pregunta para continuar.</p></form><p class="demo-warning">El texto solo se muestra en esta pantalla; no se envía a una IA ni se guarda.</p>${demoBack()}</section>`}
+const views={home,charge,history,cut:dailyClose,detail,accounts,login:()=>auth(),register:()=>auth(true),premium,coupon:coupons,'public-coupon':publicCoupon,chat,demo:demoHome,'demo-history':demoHistory,'demo-accounts':demoAccounts,'demo-coupons':demoCoupons,'demo-premium':demoPremium,'demo-chat':demoChat};
 let currentView='login';
 function renderCurrentView(){const content=document.querySelector('#content');if(!content||!views[currentView])return;content.innerHTML=views[currentView]();if(accountError&&['accounts','charge','history','cut'].includes(currentView))content.insertAdjacentHTML('afterbegin',`<p class="network-status" role="status">No se pudieron cargar los perfiles: ${escapeHtml(accountError)} <button class="secondary" id="refresh-accounts">Reintentar</button></p>`);if(campaignError&&['coupon','charge'].includes(currentView))content.insertAdjacentHTML('afterbegin',`<p class="network-status" role="status">No se pudieron cargar las campañas: ${escapeHtml(campaignError)} <button class="secondary" id="refresh-campaigns">Reintentar</button></p>`)}
 async function loadAccounts(){
@@ -324,13 +369,27 @@ async function loadPublicCoupon(){
 function render(view){
   if(view.includes('?'))view=view.split('?')[0];
   if(!views[view]&&!states.includes(view))view='home';
-  if(['qr','paid','expired'].includes(view)&&!activeCharge)view='charge';
+  if(demoViews.has(view)&&!accessToken)view='login';
+  else if(demoViews.has(view)&&!currentUser?.isDemoAdmin)view='home';
+  else if(currentUser?.isDemoAdmin&&!demoViews.has(view)&&!['login','register','public-coupon'].includes(view))view='demo';
+  if(['qr','paid','expired'].includes(view)){
+    const status=activeCharge?.status;
+    if(!activeCharge)view='charge';
+    else if(view==='paid'&&status!=='PAID')view=status==='EXPIRED'?'expired':status==='PENDING'?'qr':'charge';
+    else if(view==='expired'&&status!=='EXPIRED')view=status==='PAID'?'paid':status==='PENDING'?'qr':'charge';
+    else if(view==='qr'&&status!=='PENDING')view=status==='PAID'?'paid':status==='EXPIRED'?'expired':'charge';
+  }
   if(!accessToken&&['home','charge','history','cut','detail','accounts','coupon','premium','chat'].includes(view))view='login';
   if(view!=='qr')stopChargePolling();
   currentView=view;
   document.querySelector('#content').innerHTML=views[view]?views[view]():paymentState(view);
-  document.querySelector('#breadcrumb').textContent=menus.find(([id])=>id===view)?.[1]||({login:'Iniciar sesión',register:'Registro',detail:'Detalle de cobro','public-coupon':'Cupón público'}[view])||'Estado del cobro';
+  document.body.classList.toggle('is-auth-view',['login','register','public-coupon'].includes(view));
+  document.querySelector('#breadcrumb').textContent=[...menus,...demoMenus].find(([id])=>id===view)?.[1]||({login:'Iniciar sesión',register:'Registro',detail:'Detalle de cobro','public-coupon':'Cupón público'}[view])||'Estado del cobro';
   document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view||(states.includes(view)&&b.dataset.view==='charge')));
+  const mobileView=states.includes(view)?'charge':view==='detail'?'history':view;
+  document.querySelectorAll('.mobile-nav-item[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===mobileView));
+  const moreMenu=document.querySelector('#more-menu');
+  if(moreMenu.open)moreMenu.close();
   if(view!=='public-coupon'&&location.hash!==`#${view}`)historyApi(view);
   if(view==='qr')startChargePolling();
   if(accessToken&&view==='home'){reportDate=localDateValue();reportAccountId='';dailyReportData=null;loadCharges({limit:10,offset:0,filters:{}});loadDailyReport(reportDate,'')}
@@ -380,8 +439,8 @@ async function submitAuthForm(form){
     const result=await apiRequest(register?'/api/auth/register':'/api/auth/login',{method:'POST',body:payload,auth:false});
     setSession(result);
     form.reset();
-    render('home');
-    toast(register?'Cuenta creada. Ya puedes generar cobros.':'Sesión iniciada.');
+    render(!register&&currentUser?.isDemoAdmin?'demo':'home');
+    toast(register?'Cuenta creada. Ya puedes generar cobros.':currentUser?.isDemoAdmin?'Sesión de administrador demo iniciada.':'Sesión iniciada.');
   }catch(error){toast(error.message)}
   finally{submitButton.disabled=false}
 }
@@ -418,12 +477,39 @@ async function sendAssistantMessage(form){
   catch(error){assistantMessages.push({role:'assistant',text:error.message})}
   renderCurrentView();
 }
+function sendDemoMessage(form){
+  const message=String(new FormData(form).get('message')||'').trim();
+  const validation=document.querySelector('#demo-chat-validation');
+  if(!message){if(validation)validation.hidden=false;return}
+  demoChatMessages.push({role:'user',text:message});
+  const normalized=message.toLocaleLowerCase('es-MX');
+  const reply=normalized.includes('historial')||normalized.includes('cobro')
+    ?'En la demostración, el historial contiene movimientos inventados y no consulta pagos reales.'
+    :'Esta es una respuesta local de muestra. No se conectó una IA ni se envió tu texto.';
+  demoChatMessages.push({role:'assistant',text:reply});
+  form.reset();
+  render('demo-chat');
+  document.querySelector('#demo-chat-text')?.focus();
+}
 async function logout(){
   try{if(accessToken)await apiRequest('/api/auth/logout',{method:'POST'})}catch{}
   clearSession();records.splice(0);accountsData=[];campaignsData=[];assistantMessages=[];premiumData=null;activeCharge=null;selectedRecord=null;stopChargePolling();render('login');toast('Sesión cerrada.');
 }
 document.addEventListener('click',e=>{
   const target=e.target.closest('button');if(!target)return;
+  if(target.id==='open-more-menu'){
+    document.querySelector('#more-menu')?.showModal();
+    return;
+  }
+  if(target.id==='close-more-menu'){
+    document.querySelector('#more-menu')?.close();
+    return;
+  }
+  if(target.dataset.demoFilter){demoHistoryStatus=target.dataset.demoFilter;render('demo-history');return}
+  if(target.dataset.demoAccount){demoSelectedAccount=target.dataset.demoAccount;render('demo-accounts');return}
+  if(target.id==='demo-coupon-show'){demoCouponShown=!demoCouponShown;render('demo-coupons');return}
+  if(target.id==='demo-premium-cta'){demoPremiumRequested=true;render('demo-premium');return}
+  if(target.id==='mobile-logout'){logout();return}
   if(target.id==='logout'){logout();return}
   if(target.id==='toggle-payment-sound'){
     soundEnabled=!soundEnabled;
@@ -454,7 +540,7 @@ document.addEventListener('click',e=>{
     }catch{toast('No pudimos compartir el enlace.')}
     return;
   }
-  if(target.dataset.view)render(target.dataset.view);
+  if(target.dataset.view){render(target.dataset.view);return}
   if(target.dataset.key){const input=document.querySelector('#amount');if(!input)return;const k=target.dataset.key;if(k==='⌫')amount=amount.slice(0,-1)||'0';else if(k==='.'&&!amount.includes('.'))amount+='.';else if(k!=='.'&&amount.includes('.')){if(amount.split('.')[1].length<2)amount+=k}else if(k!=='.'&&amount.split('.')[0].replace(/^0+/,'').length<6)amount=amount==='0'?k:amount+k;input.value=amount==='0'?'$0.00':`$${amount}`}
   if(target.id==='create-charge')createChargeFromForm(target);
   if(target.dataset.record){selectedRecord=records.find(r=>r.id===target.dataset.record);render('detail')}
@@ -473,6 +559,8 @@ document.addEventListener('submit',e=>{
   if(form.id==='daily-filter-form'){e.preventDefault();submitDailyFilterForm(form)}
   if(form.id==='history-filter-form'){e.preventDefault();submitHistoryFilterForm(form)}
   if(form.id==='chat-form'){e.preventDefault();sendAssistantMessage(form)}
+  if(form.id==='demo-history-form'){e.preventDefault();demoHistorySearch=String(new FormData(form).get('search')||'').trim();render('demo-history')}
+  if(form.id==='demo-chat-form'){e.preventDefault();sendDemoMessage(form)}
 });
 window.addEventListener('hashchange',()=>render(location.hash.slice(1).split('?')[0]));
 window.addEventListener('offline',()=>{
@@ -488,9 +576,10 @@ window.addEventListener('online',()=>{
 });
 async function restoreSession(){
   if(!accessToken){render('login');return}
-  try{const result=await apiRequest('/api/auth/me');currentUser=result.user;updateProfile();render(location.hash.slice(1)||'home')}
+  try{const result=await apiRequest('/api/auth/me');currentUser=result.user;updateProfile();render(location.hash.slice(1)||(currentUser.isDemoAdmin?'demo':'home'))}
   catch(error){render('login');toast(error.message)}
 }
 updateProfile();
 updateConnectionStatus(navigator.onLine);
+if('serviceWorker' in navigator&&window.isSecureContext&&location.hostname!=='appassets.androidplatform.net')navigator.serviceWorker.register('./sw.js').catch(()=>{});
 restoreSession();

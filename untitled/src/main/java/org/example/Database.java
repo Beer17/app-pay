@@ -128,9 +128,11 @@ public final class Database {
                         full_name VARCHAR(120) NOT NULL,
                         email VARCHAR(254) NOT NULL UNIQUE,
                         password_hash VARCHAR(512) NOT NULL,
-                        created_at TIMESTAMP WITH TIME ZONE NOT NULL
+                        created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+                        demo_admin BOOLEAN NOT NULL DEFAULT FALSE
                     )
                     """);
+            statement.execute("ALTER TABLE app_users ADD COLUMN IF NOT EXISTS demo_admin BOOLEAN NOT NULL DEFAULT FALSE");
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS sessions (
                         token_hash CHAR(64) PRIMARY KEY,

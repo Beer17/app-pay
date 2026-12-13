@@ -1,0 +1,29 @@
+{
+  "id": "./",
+  "name": "PAGO FÁCIL · Mi negocio",
+  "short_name": "PAGO FÁCIL",
+  "description": "Cobra fácil y consulta pagos confirmados desde PAGO FÁCIL.",
+  "lang": "es-MX",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#000103",
+  "background_color": "#000103",
+  "icons": [
+    {
+      "src": "pwa-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Nuevo cobro",
+      "short_name": "Cobrar",
+      "url": "./#charge",
+      "icons": [{ "src": "pwa-icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    }
+  ]
+}

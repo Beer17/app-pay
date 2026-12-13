@@ -76,8 +76,14 @@ La Web UI está disponible en esa misma URL en el navegador.
 | `PAGO_FACIL_CORS_ORIGINS` | Orígenes CORS separados por comas | Ver `ApiServer.java` |
 | `PEY_API_KEY` | API key de Pey (producción) | — |
 | `PEY_WEBHOOK_SECRET` | Secreto Standard Webhooks de Pey | — |
+| `PAGO_FACIL_DEMO_ADMIN_EMAIL` | Correo dedicado para habilitar el acceso de demostración | — |
+| `PAGO_FACIL_DEMO_ADMIN_PASSWORD` | Contraseña inicial del administrador demo (8–128 caracteres) | — |
 
 > Sin `PEY_API_KEY`, el endpoint `POST /api/charges` responde `503`. Esto es intencional.
+
+Para habilitar el acceso de demostración, define **ambas** variables `PAGO_FACIL_DEMO_ADMIN_EMAIL` y `PAGO_FACIL_DEMO_ADMIN_PASSWORD` en los secretos del backend (en el despliegue Compose, `/etc/pago-facil/backend.env`) y reinicia el servicio. El servidor crea una cuenta dedicada; si el correo ya pertenece a un usuario normal, el arranque se detiene para evitar asignarle privilegios. No guardes esa contraseña en el repositorio ni la compartas por chat.
+
+El usuario demo recibe el menú de muestra con movimientos, perfiles, cupones, Premium y asistente ficticios. Esas pantallas funcionan localmente y no consultan datos de clientes ni ejecutan pagos; el backend también bloquea sus llamadas a las rutas de operación real. Si no defines ambas variables, el acceso demo queda deshabilitado.
 
 ### Conectar el backend con Supabase
 
@@ -170,6 +176,20 @@ Esta app carga la Web UI como asset local y usa el backend vía HTTPS.
 
 ## Notas de producción
 
+### Despliegue en VPS Linux con Docker Compose y Caddy
+
+El módulo `untitled/` incluye un `Dockerfile` Java 17, un `compose.yaml` y un `Caddyfile` para ejecutar la API detrás de HTTPS. El contenedor de la API no publica el puerto `8080` en el host; solo Caddy publica `443/tcp`. PostgreSQL permanece como servicio externo administrado. Esta plantilla no crea el VPS, los registros DNS ni la base de datos.
+
+1. En un VPS Linux instala Docker Engine y el complemento Docker Compose siguiendo la documentación oficial del proveedor. Configura el registro DNS `A` del dominio de API para apuntar a la IP del VPS (y `AAAA` solo si el servidor tiene IPv6 funcional). Permite públicamente solo `443/tcp` y mantén `8080` y PostgreSQL fuera del acceso público. Caddy usa el desafío TLS-ALPN por `443`; el servidor necesita salida de red al proveedor de PostgreSQL y a Pey.
+2. Desde `untitled/`, copia `.env.example` a `.env` y sustituye `API_DOMAIN` por el dominio público de la API. Este archivo contiene configuración no secreta y está excluido de Git.
+3. En el servidor, crea `/etc/pago-facil/backend.env` con permisos solo para el administrador (`sudo install -d -m 700 /etc/pago-facil` y `sudo install -m 600 /dev/null /etc/pago-facil/backend.env`; edítalo con `sudoedit`). Usa el gestor de secretos del proveedor cuando esté disponible. Configura allí `PAGO_FACIL_ENV=production`, `PAGO_FACIL_DATABASE_URL=jdbc:postgresql://<host>:<puerto>/<base>?sslmode=require`, `PAGO_FACIL_DATABASE_USER`, `PAGO_FACIL_DATABASE_PASSWORD`, `PEY_API_KEY` y `PEY_WEBHOOK_SECRET`. No pongas la contraseña dentro del JDBC URL ni guardes el archivo de secretos en el repositorio.
+4. Usa un usuario PostgreSQL dedicado con permisos de creación y actualización de las tablas e índices que inicializa el backend. Define `PAGO_FACIL_CORS_ORIGINS=https://appassets.androidplatform.net` si se usa la app WebView; agrega solo orígenes HTTPS concretos que realmente uses, nunca `*`. La interfaz web servida desde la API usa el mismo origen.
+5. Valida e inicia desde `untitled/`: `sudo docker compose config -q` y `sudo docker compose up -d --build`. Revisa `sudo docker compose ps` y los logs con `sudo docker compose logs -f --tail=100 api caddy`; comprueba `https://<dominio-api>/api/health`. Caddy obtiene y conserva automáticamente el certificado TLS en sus volúmenes persistentes.
+6. Configura en Pey el webhook `https://<dominio-api>/api/webhooks/pey`. Revoca cualquier clave que se haya compartido anteriormente y usa una nueva en el gestor de secretos. Pey no ofrece sandbox: no se debe probar la creación de cobros ni enviar solicitudes reales sin autorización explícita del titular.
+7. Compila la app Android de publicación desde la raíz del repositorio con `./gradlew :app:assembleRelease -PPAGO_FACIL_API_BASE_URL=https://<dominio-api>`. El APK solo recibe la URL pública; nunca debe contener credenciales de PostgreSQL o Pey.
+
+Docker reinicia ambos contenedores automáticamente y limita el tamaño de los logs; consulta su salida con `sudo docker compose logs`. Esta configuración no provisiona copias de seguridad ni monitoreo: habilítalos en el proveedor de PostgreSQL/servidor y prueba la restauración. Antes de cobros reales siguen pendientes migraciones versionadas y migración explícita de datos H2, rate limiting, auditoría, recuperación de cuenta, política de privacidad y revisión regulatoria/contractual. No se ha desplegado nada en un proveedor: falta elegir el VPS y cargar allí las variables secretas.
+
 Antes de exponer a Internet:
 - Configurar PostgreSQL/Supabase y realizar una migración versionada de esquema/datos; el backend ya admite PostgreSQL, pero no migra automáticamente los archivos H2 locales
 - TLS terminado en proxy/gateway (el servidor no incluye TLS)
@@ -235,3 +255,21 @@ En las siguientes tareas que afecten el proyecto, añadiré aquí una entrada co
 - Adapté el DDL para PostgreSQL conservando H2 en desarrollo local y agregué pruebas para validar configuración, TLS, separación de secretos y el fallback local.
 - `javac --release 17` compiló `Database.java`. No pude ejecutar la suite Gradle: la configuración global apunta a un JDK 17 inexistente y Gradle 8.13/Kotlin DSL no acepta el JBR local `25.0.4.1`.
 - Queda pendiente cargar los valores del proyecto en el gestor de secretos del servidor y comprobar una conexión real. No se modificaron las apps Android, por lo que no se generó una APK en esta tarea.
+
+### Bitácora — issues #73/#79/#161 de Hackton-2026 (11 de diciembre de 2026)
+
+Seguimiento de la épica Android (#73) y sus dos issues abiertos en `team-complexity/Hackton-2026` (#79 aviso de pago y #161 doble toque en Safari, este último ya cerrado allí con el PR #200):
+
+- **#79 (aviso de pago):** la consulta del estado del cobro bajó de 4 s a **2 s** en Android (`QrActiveActivity.POLL_INTERVAL_MS`, con primera consulta inmediata al abrir el QR) y en la web (`startChargePolling` en `app.js`), para avisar en menos de 3 s desde que el servidor confirma. El sonido ya existía (tono en `PaidActivity` + vibración, con interruptores en Configuración; WebAudio + `navigator.vibrate` en la web, con interruptores en la pantalla de pago). En la web el `AudioContext` ahora es compartido y se desbloquea con el primer toque, porque Safari/iOS lo deja suspendido si se crea sin gesto del usuario. Si la conexión se corta, ambas pantallas siguen consultando y avisan al volver; solo el servidor marca `PAID` (webhook de Pey), nunca la app. Nota de implementación: [`docs/implementacion/android-v2-aviso-pago.md`](docs/implementacion/android-v2-aviso-pago.md). El backend Java de este repo no expone el canal SSE de `specs/001-backend-mvp/contracts/canal-avisos.md` (implementado en el backend Python de Hackton-2026); el aviso usa la consulta continua como canal permanente.
+- **#161 (doble toque en el teclado):** el código ya estaba en este repo (`button { touch-action: manipulation }` en `hakaton.css`, viewport sin `user-scalable=no` ni `maximum-scale` para no bloquear el pellizco ni el zoom de accesibilidad, y teclas `<button data-key>`). Se agregó la prueba de regresión espejo del PR #200: `PwaDoubleTapZoomTest` (también guarda el intervalo de 2 s de #79).
+- **#73 (épica Android):** con #79 integrado, los 5 sub-issues quedan completos (#77, #78, #80 y #116 ya estaban cerrados en GitHub; #161 ya estaba cerrado desde el 11 de diciembre).
+
+Verificación de esta entrada:
+
+- `.\untitled\gradlew.bat -p untitled test --tests "org.example.PwaDoubleTapZoomTest"` (con el JDK 17 y el Android SDK locales de `.apk-export-tools/`): 2 pruebas correctas.
+- `node --check untitled\src\main\resources\app.js`: correcto.
+- `:app:testDebugUnitTest :app:assembleDebug` (app nativa) y `:app:assembleDebug` (WebView, desde `untitled/android`): correctos, con la advertencia conocida del plugin de Android sobre `compileSdk` 35.
+- `apksigner verify`: ambas APK verificadas (la WebView con los avisos habituales de metadatos `META-INF`).
+- APK nativa exportada en la raíz del workspace (`PagoFacil-debug.apk`, 8.3 MB) — SHA-256 `787B0884F0EF12A73BD4DA99A7AD14EBB61EF48268B983E9A1F6F47A458DAFC3`; también en `app/build/outputs/apk/debug/app-debug.apk`.
+- APK WebView exportada (`PagoFacil-WebView-debug.apk`, 2.4 MB, sin URL de API configurada) — SHA-256 `053CE762E6D3BBDAD8A320DC5CEDF16DE4BD7A60A657CDA16AE072EA5C3D6304`.
+- Pendiente (QA): la prueba con un pago real de $0.01 en un teléfono físico (sin credenciales de Pey ni dispositivo ADB en este entorno) y la auditoría con lector de pantalla. Si la prueba en dispositivo falla, #79 se reabre.

@@ -26,6 +26,12 @@ class QrActiveActivity : AppCompatActivity() {
     private var pollingJob: Job? = null
     private var isPolling = false
 
+    private companion object {
+        // Intervalo de consulta del estado del cobro (#79): con 2 s el aviso
+        // de pago llega en menos de 3 segundos desde que el servidor lo confirma.
+        const val POLL_INTERVAL_MS = 2_000L
+    }
+
     // Datos del cobro recibidos desde GeneratingQrActivity
     private lateinit var chargeId: String
     private var amountCents: Long = 0L
@@ -132,7 +138,8 @@ class QrActiveActivity : AppCompatActivity() {
             }
         }
 
-        // Polling del estado cada 4 segundos
+        // Polling del estado: primera consulta inmediata y luego cada
+        // POLL_INTERVAL_MS, para avisar el pago en menos de 3 segundos (#79).
         startPolling()
     }
 
@@ -181,7 +188,6 @@ class QrActiveActivity : AppCompatActivity() {
         pollingJob?.cancel()
         pollingJob = lifecycleScope.launch {
             while (isActive) {
-                delay(4_000L)
                 if (!isPolling) {
                     isPolling = true
                     try {
@@ -190,6 +196,7 @@ class QrActiveActivity : AppCompatActivity() {
                         isPolling = false
                     }
                 }
+                delay(POLL_INTERVAL_MS)
             }
         }
     }

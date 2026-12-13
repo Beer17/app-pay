@@ -3,16 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#05070d">
+  <meta name="theme-color" content="#000103">
+  <meta name="description" content="Cobra fácil y consulta pagos confirmados desde PAGO FÁCIL.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Mi negocio · PAGO FÁCIL</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="pwa-icon.svg">
+  <link rel="apple-touch-icon" href="pwa-icon.svg">
+  <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="branding.css">
   <link rel="stylesheet" href="chat.css">
   <link rel="stylesheet" href="accessibility.css">
   <link rel="stylesheet" href="functions.css">
+  <link rel="stylesheet" href="front.css">
+  <link rel="stylesheet" href="hakaton.css">
   <script src="app.js" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#content">Saltar al contenido</a>
   <aside class="sidebar">
     <a class="brand" href="#home" aria-label="PAGO FÁCIL, ir al inicio"><img class="brand-symbol" src="logo.svg" alt=""> PAGO<span>FÁCIL</span></a>
     <div class="business"><span class="avatar" id="sidebar-avatar">PF</span><div><strong id="sidebar-business">PAGO FÁCIL</strong><small>Mi negocio</small></div><span class="verified">✓</span></div>
@@ -22,9 +32,25 @@
   </aside>
   <div class="workspace">
     <header class="topbar"><span class="breadcrumb">Mi negocio <span>/</span> <strong id="breadcrumb">Inicio</strong></span><div class="topbar-right"><span class="online" id="connection-status" role="status" aria-live="polite"><i></i><span>Conectando…</span></span><span class="avatar small" id="topbar-avatar-header">PF</span></div></header>
-    <main id="content"></main>
+    <main id="content" tabindex="-1"></main>
     <footer><span>Hecho para que tu negocio siga creciendo.</span><span>PAGO FÁCIL · México</span></footer>
   </div>
+  <nav id="mobile-navigation" class="mobile-nav" aria-label="Navegación principal"></nav>
+  <dialog id="more-menu" class="more-sheet" aria-labelledby="more-menu-title">
+    <div class="more-sheet-panel">
+      <div class="more-sheet-heading">
+        <div><span class="eyebrow">PAGO FÁCIL</span><h2 id="more-menu-title">Más opciones</h2></div>
+        <button class="icon-button" type="button" id="close-more-menu" aria-label="Cerrar opciones">×</button>
+      </div>
+      <div class="more-sheet-links">
+        <button class="more-link" data-view="cut">Corte del día</button>
+        <button class="more-link" data-view="accounts">Perfiles de cobro</button>
+        <button class="more-link" data-view="coupon">Cupones</button>
+        <button class="more-link" data-view="premium">Plan Premium</button>
+        <button class="more-link" data-view="chat">Asistente</button>
+      </div>
+    </div>
+  </dialog>
   <div id="toast" role="status"></div>
 </body>
 </html>

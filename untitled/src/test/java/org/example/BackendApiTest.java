@@ -20,6 +20,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.crypto.Mac;
@@ -72,6 +73,72 @@ class BackendApiTest {
 
         assertEquals(200, response.statusCode());
         assertEquals("ok", JSON.readTree(response.body()).get("status").asText());
+    }
+
+    @Test
+    void demoAdminLoginIsProvisionedFromServerSecretsAndCannotUseMerchantEndpoints() throws Exception {
+        String adminEmail = "demo-admin@example.com";
+        String adminPassword = "Admin-demo-seguro-123";
+        Map<String, String> environment = Map.of(
+                "PAGO_FACIL_DEMO_ADMIN_EMAIL", adminEmail,
+                "PAGO_FACIL_DEMO_ADMIN_PASSWORD", adminPassword);
+        HttpServer adminServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        PeyGateway unusedGateway = (amount, concept, chargeId, expirationSeconds, reference) -> {
+            throw new AssertionError("La cuenta demo no debe crear cobros reales.");
+        };
+        new ApiServer(database, unusedGateway, WEBHOOK_SECRET, environment).register(adminServer);
+        adminServer.start();
+        String adminBaseUrl = "http://127.0.0.1:" + adminServer.getAddress().getPort();
+        String adminToken;
+        try {
+            HttpResponse<String> login = requestAt(adminBaseUrl, "POST", "/api/auth/login", null,
+                    "{\"email\":\"" + adminEmail + "\",\"password\":\"" + adminPassword + "\"}");
+            assertEquals(200, login.statusCode());
+            JsonNode loginBody = JSON.readTree(login.body());
+            adminToken = loginBody.get("accessToken").asText();
+            assertTrue(loginBody.get("user").get("isDemoAdmin").asBoolean());
+            assertEquals(403, requestAt(adminBaseUrl, "GET", "/api/accounts", adminToken, null).statusCode());
+            assertEquals(403, requestAt(adminBaseUrl, "GET", "/api/charges", adminToken, null).statusCode());
+            assertEquals(403, requestAt(adminBaseUrl, "POST", "/api/charges", adminToken,
+                    "{\"concept\":\"Prueba\",\"amount\":10}").statusCode());
+            assertEquals(403, requestAt(adminBaseUrl, "GET", "/api/premium", adminToken, null).statusCode());
+            assertEquals(403, requestAt(adminBaseUrl, "POST", "/api/assistant/messages", adminToken,
+                    "{\"message\":\"Prueba\"}").statusCode());
+            assertEquals(401, requestAt(adminBaseUrl, "POST", "/api/auth/login", null,
+                    "{\"email\":\"" + adminEmail + "\",\"password\":\"incorrecta\"}").statusCode());
+            assertEquals(409, requestAt(adminBaseUrl, "POST", "/api/auth/register", null,
+                    "{\"businessName\":\"Otro\",\"fullName\":\"Persona\",\"email\":\""
+                            + adminEmail + "\",\"password\":\"Clave-segura-123\"}").statusCode());
+
+            String merchantToken = register("demo-merchant@example.com");
+            JsonNode merchant = JSON.readTree(request("GET", "/api/auth/me", merchantToken, null).body())
+                    .get("user");
+            assertFalse(merchant.get("isDemoAdmin").asBoolean());
+        } finally {
+            adminServer.stop(0);
+        }
+
+        HttpServer disabledServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        new ApiServer(database, unusedGateway, WEBHOOK_SECRET, Map.of()).register(disabledServer);
+        disabledServer.start();
+        String disabledBaseUrl = "http://127.0.0.1:" + disabledServer.getAddress().getPort();
+        try {
+            assertEquals(401, requestAt(disabledBaseUrl, "POST", "/api/auth/login", null,
+                    "{\"email\":\"" + adminEmail + "\",\"password\":\"" + adminPassword + "\"}")
+                    .statusCode());
+            assertEquals(401, requestAt(disabledBaseUrl, "GET", "/api/accounts", adminToken, null).statusCode());
+            try (Connection connection = database.getConnection();
+                 PreparedStatement statement = connection.prepareStatement(
+                         "SELECT demo_admin FROM app_users WHERE email = ?")) {
+                statement.setString(1, adminEmail);
+                try (ResultSet result = statement.executeQuery()) {
+                    assertTrue(result.next());
+                    assertTrue(result.getBoolean("demo_admin"));
+                }
+            }
+        } finally {
+            disabledServer.stop(0);
+        }
     }
 
     @Test
@@ -550,7 +617,12 @@ class BackendApiTest {
     }
 
     private HttpResponse<String> request(String method, String path, String token, String body) throws Exception {
-        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + path));
+        return requestAt(baseUrl, method, path, token, body);
+    }
+
+    private HttpResponse<String> requestAt(String requestBaseUrl, String method, String path, String token,
+                                           String body) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(requestBaseUrl + path));
         if (token != null) {
             builder.header("Authorization", "Bearer " + token);
         }

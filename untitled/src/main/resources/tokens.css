@@ -1,0 +1,66 @@
+@font-face {
+  font-family: "Host Grotesk";
+  src: url("fonts/HostGrotesk.ttf") format("truetype");
+  font-weight: 300 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --negro: #000103;
+  --noche: #05063a;
+  --cobalto: #0f1470;
+  --indigo: #282e60;
+  --azul: #007fc9;
+  --cian: #1a9dd7;
+  --hielo: #cdfdfd;
+  --celeste: #a6dcf3;
+  --hoja: #ffffff;
+  --niebla: #edeef5;
+  --tecla: #f6f7fa;
+  --tinta: #0a0b12;
+  --gris: #5f606d;
+  --linea: #e4e5ec;
+  --recibido: #1d7a10;
+  --alerta: #b4232f;
+  --violeta: #6c3fd1;
+  --lavanda: #8f7cf0;
+  --ambar: #f2a93b;
+  --aviso-fondo: #fff3d6;
+  --aviso-texto: #4a3500;
+  --sobre-oscuro: #ffffff;
+  --sobre-oscuro-2: #c9d3f0;
+  --carbon: #14151f;
+  --velo: rgb(255 255 255 / 12%);
+  --bg: var(--negro);
+  --surface: var(--hoja);
+  --panel: var(--hoja);
+  --panel-strong: var(--hoja);
+  --navy: var(--noche);
+  --navy-soft: var(--cobalto);
+  --neon: var(--cian);
+  --neon-soft: var(--cian);
+  --blue: var(--azul);
+  --text: var(--tinta);
+  --muted: var(--gris);
+  --line: var(--linea);
+  --danger: var(--alerta);
+  --ok: var(--recibido);
+  --verde: var(--recibido);
+  --amarillo: var(--aviso-texto);
+  --r-control: 14px;
+  --r-tarjeta: 22px;
+  --r-hoja: 28px;
+  --alto-control: 52px;
+  --alto-compacto: 44px;
+  --barra-alto: 64px;
+  --riel-ancho: 96px;
+  --fuente: "Host Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --grano: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --aurora: var(--grano), radial-gradient(55% 60% at 88% 4%, rgb(26 157 215 / 55%), transparent 100%), radial-gradient(50% 55% at 6% 100%, rgb(108 63 209 / 42%), transparent 100%), linear-gradient(160deg, var(--noche) 0%, var(--cobalto) 55%, #102a7a 100%);
+  --sombra-objeto: 0 30px 44px -22px rgb(10 11 40 / 55%);
+  --sombra-flotante: 0 12px 34px -10px rgb(10 11 40 / 30%);
+  font-family: var(--fuente);
+  color: var(--text);
+  background: var(--bg);
+}

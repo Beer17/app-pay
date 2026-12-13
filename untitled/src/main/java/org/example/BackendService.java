@@ -40,14 +40,47 @@ final class BackendService {
     private static final String DUMMY_PASSWORD_HASH = PasswordHasher.hash("not-a-real-password");
     private final Database database;
     private final PeyGateway peyGateway;
+    private final String demoAdminEmail;
 
     BackendService(Database database) {
         this(database, PeyClient.fromEnvironment());
     }
 
     BackendService(Database database, PeyGateway peyGateway) {
+        this(database, peyGateway, System.getenv());
+    }
+
+    BackendService(Database database, PeyGateway peyGateway, Map<String, String> environment) {
         this.database = database;
         this.peyGateway = peyGateway;
+        String configuredEmail = environment.get("PAGO_FACIL_DEMO_ADMIN_EMAIL");
+        String configuredPassword = environment.get("PAGO_FACIL_DEMO_ADMIN_PASSWORD");
+        boolean hasEmail = configuredEmail != null && !configuredEmail.isBlank();
+        boolean hasPassword = configuredPassword != null && !configuredPassword.isBlank();
+        if (hasEmail != hasPassword) {
+            throw new IllegalStateException("Configura PAGO_FACIL_DEMO_ADMIN_EMAIL y "
+                    + "PAGO_FACIL_DEMO_ADMIN_PASSWORD juntos para habilitar el acceso demo.");
+        }
+        if (hasEmail) {
+            try {
+                configuredEmail = normalizeEmail(configuredEmail);
+                validatePassword(configuredPassword);
+            } catch (ApiException exception) {
+                throw new IllegalStateException("La configuración de la cuenta administradora demo no es válida.");
+            }
+        } else {
+            configuredEmail = null;
+        }
+        this.demoAdminEmail = configuredEmail;
+        try {
+            if (hasEmail) {
+                provisionDemoAdmin(configuredEmail, configuredPassword);
+            } else {
+                disableDemoAdmins();
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("No se pudo preparar la cuenta administradora demo.", exception);
+        }
     }
 
     Map<String, Object> register(String businessName, String fullName, String email, String password)
@@ -55,6 +88,9 @@ final class BackendService {
         businessName = requiredText(businessName, "businessName", 120);
         fullName = requiredText(fullName, "fullName", 120);
         email = normalizeEmail(email);
+        if (email.equals(demoAdminEmail)) {
+            throw new ApiException(409, "EMAIL_ALREADY_REGISTERED", "Ya existe una cuenta con ese correo.");
+        }
         validatePassword(password);
 
         String userId = UUID.randomUUID().toString();
@@ -97,7 +133,7 @@ final class BackendService {
                 throw exception;
             }
         }
-        return sessionResponse(token, expiresAt, userId, businessName, fullName, email);
+        return sessionResponse(token, expiresAt, userId, businessName, fullName, email, false);
     }
 
     Map<String, Object> login(String email, String password) throws SQLException {
@@ -110,10 +146,11 @@ final class BackendService {
         String businessName = null;
         String fullName = null;
         String storedEmail = null;
+        boolean demoAdmin = false;
         String passwordHash = DUMMY_PASSWORD_HASH;
         try (Connection connection = database.getConnection();
              PreparedStatement statement = connection.prepareStatement("""
-                     SELECT id, business_name, full_name, email, password_hash
+                     SELECT id, business_name, full_name, email, password_hash, demo_admin
                      FROM app_users WHERE email = ?
                      """)) {
             statement.setString(1, email);
@@ -124,11 +161,12 @@ final class BackendService {
                     fullName = result.getString("full_name");
                     storedEmail = result.getString("email");
                     passwordHash = result.getString("password_hash");
+                    demoAdmin = result.getBoolean("demo_admin");
                 }
             }
         }
         boolean passwordMatches = PasswordHasher.verify(password, passwordHash);
-        if (userId == null || !passwordMatches) {
+        if (userId == null || !passwordMatches || (demoAdmin && !email.equals(demoAdminEmail))) {
             throw invalidCredentials();
         }
 
@@ -138,7 +176,7 @@ final class BackendService {
             cleanExpiredSessions(connection, userId);
             insertSession(connection, userId, token, expiresAt);
         }
-        return sessionResponse(token, expiresAt, userId, businessName, fullName, storedEmail);
+        return sessionResponse(token, expiresAt, userId, businessName, fullName, storedEmail, demoAdmin);
     }
 
     String authenticate(String token) throws SQLException {
@@ -161,7 +199,7 @@ final class BackendService {
     Map<String, Object> user(String userId) throws SQLException {
         try (Connection connection = database.getConnection();
              PreparedStatement statement = connection.prepareStatement("""
-                     SELECT id, business_name, full_name, email
+                     SELECT id, business_name, full_name, email, demo_admin
                      FROM app_users WHERE id = ?
                      """)) {
             statement.setString(1, userId);
@@ -171,6 +209,94 @@ final class BackendService {
                 }
                 return userView(result);
             }
+        }
+    }
+
+    boolean isDemoAdmin(String userId) throws SQLException {
+        try (Connection connection = database.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "SELECT demo_admin FROM app_users WHERE id = ?")) {
+            statement.setString(1, userId);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() && result.getBoolean("demo_admin");
+            }
+        }
+    }
+
+    private void provisionDemoAdmin(String email, String password) throws SQLException {
+        try (Connection connection = database.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                String existingUserId = null;
+                boolean existingIsDemoAdmin = false;
+                String existingPasswordHash = null;
+                try (PreparedStatement statement = connection.prepareStatement(
+                        "SELECT id, demo_admin, password_hash FROM app_users WHERE email = ? FOR UPDATE")) {
+                    statement.setString(1, email);
+                    try (ResultSet result = statement.executeQuery()) {
+                        if (result.next()) {
+                            existingUserId = result.getString("id");
+                            existingIsDemoAdmin = result.getBoolean("demo_admin");
+                            existingPasswordHash = result.getString("password_hash");
+                        }
+                    }
+                }
+                if (existingUserId != null && !existingIsDemoAdmin) {
+                    throw new IllegalStateException("El correo configurado para la cuenta demo ya pertenece "
+                            + "a una cuenta normal. Elige un correo dedicado que no esté registrado.");
+                }
+
+                try (PreparedStatement statement = connection.prepareStatement("""
+                        DELETE FROM sessions WHERE user_id IN (
+                            SELECT id FROM app_users WHERE demo_admin = TRUE AND email <> ?
+                        )
+                        """)) {
+                    statement.setString(1, email);
+                    statement.executeUpdate();
+                }
+
+                String passwordHash = existingPasswordHash != null
+                        && PasswordHasher.verify(password, existingPasswordHash)
+                        ? existingPasswordHash : PasswordHasher.hash(password);
+                OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+                if (existingUserId == null) {
+                    try (PreparedStatement statement = connection.prepareStatement("""
+                            INSERT INTO app_users (id, business_name, full_name, email, password_hash, created_at, demo_admin)
+                            VALUES (?, 'PAGO FÁCIL Demo', 'Administrador Demo', ?, ?, ?, TRUE)
+                            """)) {
+                        statement.setString(1, UUID.randomUUID().toString());
+                        statement.setString(2, email);
+                        statement.setString(3, passwordHash);
+                        statement.setObject(4, now);
+                        statement.executeUpdate();
+                    }
+                } else if (!passwordHash.equals(existingPasswordHash)) {
+                    try (PreparedStatement statement = connection.prepareStatement(
+                            "UPDATE app_users SET password_hash = ? WHERE id = ? AND demo_admin = TRUE")) {
+                        statement.setString(1, passwordHash);
+                        statement.setString(2, existingUserId);
+                        statement.executeUpdate();
+                    }
+                    try (PreparedStatement statement = connection.prepareStatement(
+                            "DELETE FROM sessions WHERE user_id = ?")) {
+                        statement.setString(1, existingUserId);
+                        statement.executeUpdate();
+                    }
+                }
+                connection.commit();
+            } catch (SQLException | RuntimeException exception) {
+                connection.rollback();
+                throw exception;
+            }
+        }
+    }
+
+    private void disableDemoAdmins() throws SQLException {
+        try (Connection connection = database.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "DELETE FROM sessions WHERE user_id IN "
+                             + "(SELECT id FROM app_users WHERE demo_admin = TRUE)")) {
+            statement.executeUpdate();
         }
     }
 
@@ -1176,7 +1302,8 @@ final class BackendService {
                 "id", result.getString("id"),
                 "businessName", result.getString("business_name"),
                 "fullName", result.getString("full_name"),
-                "email", result.getString("email")
+                "email", result.getString("email"),
+                "isDemoAdmin", result.getBoolean("demo_admin")
         );
     }
 
@@ -1281,12 +1408,14 @@ final class BackendService {
     }
 
     private static Map<String, Object> sessionResponse(
-            String token, OffsetDateTime expiresAt, String id, String businessName, String fullName, String email) {
+            String token, OffsetDateTime expiresAt, String id, String businessName, String fullName, String email,
+            boolean demoAdmin) {
         return Map.of(
                 "accessToken", token,
                 "tokenType", "Bearer",
                 "expiresAt", DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(expiresAt),
-                "user", Map.of("id", id, "businessName", businessName, "fullName", fullName, "email", email)
+                "user", Map.of("id", id, "businessName", businessName, "fullName", fullName, "email", email,
+                        "isDemoAdmin", demoAdmin)
         );
     }
 

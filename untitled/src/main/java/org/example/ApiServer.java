@@ -29,9 +29,13 @@ final class ApiServer {
     }
 
     ApiServer(Database database, PeyGateway peyGateway, String peyWebhookSecret) {
-        service = new BackendService(database, peyGateway);
+        this(database, peyGateway, peyWebhookSecret, System.getenv());
+    }
+
+    ApiServer(Database database, PeyGateway peyGateway, String peyWebhookSecret, Map<String, String> environment) {
+        service = new BackendService(database, peyGateway, environment);
         this.peyWebhookSecret = peyWebhookSecret;
-        String configuredOrigins = System.getenv("PAGO_FACIL_CORS_ORIGINS");
+        String configuredOrigins = environment.get("PAGO_FACIL_CORS_ORIGINS");
         allowedOrigins = configuredOrigins == null
                 ? DEFAULT_CORS_ORIGINS
                 : Arrays.stream(configuredOrigins.split(","))
@@ -137,14 +141,14 @@ final class ApiServer {
         if ("/api/auth/password".equals(path)) {
             requireMethod(method, "PUT");
             String token = requireToken(exchange);
-            String userId = requireUser(exchange);
+            String userId = requireMerchantUser(exchange);
             JsonNode body = readJson(exchange);
             service.changePassword(userId, token, text(body, "currentPassword"), text(body, "newPassword"));
             sendEmpty(exchange, 204);
             return;
         }
         if ("/api/config/pey".equals(path)) {
-            String userId = requireUser(exchange);
+            String userId = requireMerchantUser(exchange);
             if ("GET".equals(method)) {
                 sendJson(exchange, 200, service.getUserConfig(userId));
                 return;
@@ -160,7 +164,7 @@ final class ApiServer {
             throw methodNotAllowed("GET, PUT");
         }
         if ("/api/accounts".equals(path)) {
-            String userId = requireUser(exchange);
+            String userId = requireMerchantUser(exchange);
             if ("GET".equals(method)) {
                 sendJson(exchange, 200, service.listAccounts(userId));
                 return;
@@ -173,7 +177,7 @@ final class ApiServer {
             throw methodNotAllowed("GET, POST");
         }
         if (path.startsWith("/api/accounts/")) {
-            String userId = requireUser(exchange);
+            String userId = requireMerchantUser(exchange);
             String suffix = path.substring("/api/accounts/".length());
             if (suffix.endsWith("/default") && "PUT".equals(method)) {
                 String accountId = suffix.substring(0, suffix.length() - "/default".length());
@@ -192,7 +196,7 @@ final class ApiServer {
             throw notFound();
         }
         if ("/api/coupons/campaigns".equals(path)) {
-            String userId = requireUser(exchange);
+            String userId = requireMerchantUser(exchange);
             if ("GET".equals(method)) {
                 sendJson(exchange, 200, service.listCouponCampaigns(userId));
                 return;
@@ -218,7 +222,7 @@ final class ApiServer {
             if (!campaignId.matches("[0-9a-fA-F-]{36}")) {
                 throw notFound();
             }
-            service.deactivateCouponCampaign(requireUser(exchange), campaignId);
+            service.deactivateCouponCampaign(requireMerchantUser(exchange), campaignId);
             sendEmpty(exchange, 204);
             return;
         }
@@ -228,18 +232,18 @@ final class ApiServer {
             if (!token.matches("[A-Za-z0-9_-]{20,64}")) {
                 throw notFound();
             }
-            service.redeemCoupon(requireUser(exchange), token);
+            service.redeemCoupon(requireMerchantUser(exchange), token);
             sendEmpty(exchange, 204);
             return;
         }
         if ("/api/premium".equals(path)) {
             requireMethod(method, "GET");
-            sendJson(exchange, 200, service.premiumStatus(requireUser(exchange)));
+            sendJson(exchange, 200, service.premiumStatus(requireMerchantUser(exchange)));
             return;
         }
         if ("/api/premium/interest".equals(path)) {
             requireMethod(method, "POST");
-            String userId = requireUser(exchange);
+            String userId = requireMerchantUser(exchange);
             readJson(exchange);
             service.requestPremiumInterest(userId);
             sendJson(exchange, 201, service.premiumStatus(userId));
@@ -248,19 +252,19 @@ final class ApiServer {
         if ("/api/assistant/messages".equals(path)) {
             requireMethod(method, "POST");
             JsonNode body = readJson(exchange);
-            sendJson(exchange, 200, service.assistantMessage(requireUser(exchange), text(body, "message")));
+            sendJson(exchange, 200, service.assistantMessage(requireMerchantUser(exchange), text(body, "message")));
             return;
         }
         if ("/api/reports/daily".equals(path)) {
             requireMethod(method, "GET");
             Map<String, String> query = queryParameters(exchange.getRequestURI().getRawQuery());
             requireOnlyQuery(query, Set.of("date", "timeZone", "accountId"));
-            sendJson(exchange, 200, service.dailyReport(requireUser(exchange), query.get("date"),
+            sendJson(exchange, 200, service.dailyReport(requireMerchantUser(exchange), query.get("date"),
                     query.get("timeZone"), query.get("accountId")));
             return;
         }
         if ("/api/charges".equals(path)) {
-            String userId = requireUser(exchange);
+            String userId = requireMerchantUser(exchange);
             if ("GET".equals(method)) {
                 Map<String, String> query = queryParameters(exchange.getRequestURI().getRawQuery());
                 requireOnlyQuery(query, Set.of("limit", "offset", "status", "accountId", "search", "from", "to", "timeZone"));
@@ -286,7 +290,7 @@ final class ApiServer {
         }
         if (path.startsWith("/api/charges/")) {
             String chargeId = path.substring("/api/charges/".length());
-            String userId = requireUser(exchange);
+            String userId = requireMerchantUser(exchange);
             if (!chargeId.matches("[0-9a-fA-F-]{36}")) {
                 throw notFound();
             }
@@ -316,6 +320,15 @@ final class ApiServer {
         if (userId == null) {
             exchange.getResponseHeaders().set("WWW-Authenticate", "Bearer");
             throw new ApiException(401, "UNAUTHENTICATED", "Inicia sesión para continuar.");
+        }
+        return userId;
+    }
+
+    private String requireMerchantUser(HttpExchange exchange) throws SQLException {
+        String userId = requireUser(exchange);
+        if (service.isDemoAdmin(userId)) {
+            throw new ApiException(403, "DEMO_ADMIN_READ_ONLY",
+                    "La cuenta demo solo puede consultar las vistas de demostración.");
         }
         return userId;
     }

@@ -24,3 +24,7 @@ captures/
 # OS
 .DS_Store
 Thumbs.db
+
+# Herramientas locales de compilacion (JDK/Android SDK) y datos locales
+.apk-export-tools/
+untitled/data/

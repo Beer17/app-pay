@@ -1,6 +1,7 @@
 package com.example.appapy
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.EditText
@@ -8,6 +9,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -29,6 +31,7 @@ class LoginActivity : AppCompatActivity() {
         val passwordInput = findViewById<EditText>(R.id.inputPassword)
         val loginButton   = findViewById<MaterialButton>(R.id.buttonLogin)
         val errorView     = findViewById<TextView>(R.id.textLoginError)
+        val configureServer = findViewById<TextView>(R.id.textConfigureServer)
 
         // Pre-rellenar el último email usado
         val savedEmail = AppData.email(this)
@@ -66,6 +69,8 @@ class LoginActivity : AppCompatActivity() {
             }
         }
 
+        configureServer.setOnClickListener { showServerConfiguration() }
+
         // Limpiar error mientras el usuario escribe
         emailInput.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -100,5 +105,34 @@ class LoginActivity : AppCompatActivity() {
 
     private fun hideError(view: TextView) {
         view.visibility = View.GONE
+    }
+
+    private fun showServerConfiguration() {
+        val input = EditText(this).apply {
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            hint = "https://api.tu-dominio.com"
+            setText(ApiClient.currentServerUrl(this@LoginActivity))
+            setSelection(text.length)
+        }
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Servidor de la aplicación")
+            .setMessage("Ingresa la URL base de la API. En un teléfono, 10.0.2.2 no funciona; usa el dominio HTTPS del servidor o la IP de tu computadora en la misma red.")
+            .setView(input)
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Guardar") { _, _ ->
+                val url = input.text?.toString()?.trim().orEmpty().trimEnd('/')
+                val parsed = Uri.parse(url)
+                if ((parsed.scheme == "https" || parsed.scheme == "http") && !parsed.host.isNullOrBlank()
+                    && parsed.userInfo == null && parsed.query == null && parsed.fragment == null) {
+                    ApiClient.saveServerUrl(this, url)
+                    findViewById<TextView>(R.id.textLoginError).visibility = View.GONE
+                    android.widget.Toast.makeText(this, "Servidor guardado. Intenta iniciar sesión.", android.widget.Toast.LENGTH_LONG).show()
+                } else {
+                    android.widget.Toast.makeText(this, "Ingresa una URL válida, por ejemplo https://api.tu-dominio.com", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
     }
 }

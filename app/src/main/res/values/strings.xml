@@ -29,7 +29,7 @@
     <string name="dashboard_action_charge">Cobrar</string>
     <string name="dashboard_action_history">Corte / Historial</string>
     <string name="dashboard_action_settings">Ajustes</string>
-    <string name="dashboard_chatbot">Chatbot demo</string>
+    <string name="dashboard_chatbot">Asistente</string>
     <string name="dashboard_chatbot_hint">¿En qué puedo ayudarte hoy?</string>
     <string name="dashboard_reconnecting">Reconectando…</string>
     <string name="dashboard_sound_off">Activar sonido</string>
@@ -133,7 +133,7 @@
     <!-- Ajustes -->
     <string name="settings_title">Ajustes</string>
     <string name="settings_business">Perfil del negocio</string>
-    <string name="settings_business_name">Negocio demo</string>
+    <string name="settings_business_name">Mi negocio</string>
     <string name="settings_business_email">correo@negocio.com</string>
     <string name="settings_preferences">Preferencias</string>
     <string name="settings_sound">Sonido</string>

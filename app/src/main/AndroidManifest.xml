@@ -14,7 +14,7 @@
         android:theme="@style/Theme.Appapy">
 
         <activity
-            android:name=".LoginActivity"
+            android:name=".DashboardActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -23,8 +23,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".LoginActivity" />
         <activity android:name=".RegisterActivity" />
-        <activity android:name=".DashboardActivity" />
         <activity android:name=".ChargeActivity" />
         <activity android:name=".GeneratingQrActivity" />
         <activity android:name=".QrActiveActivity" />
