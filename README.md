@@ -143,7 +143,16 @@ La app apunta al backend mediante `PAGO_FACIL_API_BASE_URL`.
 
 APK generado en `app/build/outputs/apk/debug/app-debug.apk` (debug) o `app/build/outputs/apk/release/app-release.apk` (release, firmado).
 
-### APK de release firmado
+### APKs generados y firmados
+
+Los APKs ya están compilados en el repositorio:
+
+| Tipo | Ruta | Tamaño | SHA-256 |
+|------|------|--------|---------|
+| Debug | `app/build/outputs/apk/debug/app-debug.apk` | 8.5 MB | `d69074e2df73761a3d2f9a56fb42887df7c0073b04dc4af62d66cb532b434bcf` |
+| Release (firmado) | `app/build/outputs/apk/release/app-release.apk` | 6.9 MB | `115b91f983d81efc644823c0145195957605d179217ad255a7ccd48f68de5733` |
+
+#### APK de release firmado
 
 El APK de release ya está firmado con el keystore incluido en el repositorio:
 
@@ -154,9 +163,13 @@ El APK de release ya está firmado con el keystore incluido en el repositorio:
 La configuración de firma está en `app/build.gradle.kts` bajo `signingConfigs.release`.  
 Para cambiar las contraseñas del keystore, edita `app/build.gradle.kts` y regenera el keystore con `keytool`.
 
+> **⚠️ Seguridad:** El keystore incluye contraseñas en `build.gradle.kts` solo para este entorno de desarrollo. En producción, usa variables de entorno o secretos de CI/CD para las contraseñas del keystore.
+
 Instalar en dispositivo:
 ```powershell
 adb install -r app\build\outputs\apk\debug\app-debug.apk
+# o para release firmado:
+adb install -r app\build\outputs\apk\release\app-release.apk
 ```
 
 ---
